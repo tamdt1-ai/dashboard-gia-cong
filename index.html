@@ -666,8 +666,27 @@
       return isAnHaKey(r.aw) || isAnHaKey(r.pw) || isAnHaKey(r.n4);
     }
 
+    function extractProjCode(p) {
+      const n = normText(p);
+      const m = n.match(/^(\d{4,6}[\s_-]+\d{2,4})\b/);
+      return m ? m[1].replace(/[\s_]+/g, '-') : '';
+    }
+
+    function getProjKey(p) {
+      const n = normText(p);
+      if (!n) return '';
+      return extractProjCode(n) || n;
+    }
+
+    function projMatches(rowProj, selKeyOrName) {
+      if (!selKeyOrName) return true;
+      if (!rowProj) return false;
+      if (rowProj === selKeyOrName) return true;
+      return getProjKey(rowProj) === getProjKey(selKeyOrName);
+    }
+
     function populateFilterDropdowns() {
-      const projCounts = {};
+      const projMap = {}; // key -> { label, ms: 0, det: 0 }
       const facCounts = {};
       const zoneCounts = {};
 
@@ -675,22 +694,34 @@
       const detBase = state.onlyAnHa ? state.det.filter(isAnHaDet) : state.det;
       const isDetail = state.activeTab === 'detail';
 
-      // 1. Project dropdown (depends on An Ha scope)
-      if (isDetail) {
-        detBase.forEach(r => { if (r.proj) projCounts[r.proj] = (projCounts[r.proj] || 0) + 1; });
-      } else {
-        msBase.forEach(r => { if (r.project) projCounts[r.project] = (projCounts[r.project] || 0) + 1; });
-        detBase.forEach(r => { if (r.proj && !projCounts[r.proj]) projCounts[r.proj] = 0; });
-      }
+      msBase.forEach(r => {
+        if (!r.project) return;
+        const k = getProjKey(r.project);
+        if (!projMap[k]) projMap[k] = { label: r.project, ms: 0, det: 0 };
+        if (r.project.length > projMap[k].label.length) projMap[k].label = r.project;
+        projMap[k].ms += 1;
+      });
+      detBase.forEach(r => {
+        if (!r.proj) return;
+        const k = getProjKey(r.proj);
+        if (!projMap[k]) projMap[k] = { label: r.proj, ms: 0, det: 0 };
+        projMap[k].det += 1;
+      });
+
+      const projKeys = Object.keys(projMap).sort((a, b) => projMap[a].label.localeCompare(projMap[b].label));
       const projSel = document.getElementById('filterProject');
-      const curProj = state.filters.project;
-      projSel.innerHTML = '<option value="">Tất cả Công trình (' + Object.keys(projCounts).length + ')</option>' +
-        Object.keys(projCounts).sort().map(p => {
-          const cnt = projCounts[p];
-          return `<option value="${escapeHtml(p)}">${escapeHtml(p)}${cnt > 0 ? ' (' + fmtInt(cnt) + ')' : ''}</option>`;
+      const curProjKey = getProjKey(state.filters.project);
+      projSel.innerHTML = '<option value="">Tất cả Công trình (' + projKeys.length + ')</option>' +
+        projKeys.map(k => {
+          const info = projMap[k];
+          const badge = isDetail
+            ? (info.det > 0 ? `${fmtInt(info.det)} CK` : `${fmtInt(info.ms)} gói`)
+            : (info.ms > 0 ? `${fmtInt(info.ms)} gói` : `chỉ có ${fmtInt(info.det)} CK`);
+          return `<option value="${escapeHtml(k)}">${escapeHtml(info.label)} (${badge})</option>`;
         }).join('');
-      if (curProj && Object.prototype.hasOwnProperty.call(projCounts, curProj)) {
-        projSel.value = curProj;
+      if (curProjKey && projMap[curProjKey]) {
+        projSel.value = curProjKey;
+        state.filters.project = curProjKey;
       } else {
         projSel.value = '';
         state.filters.project = '';
@@ -698,8 +729,8 @@
       const activeProj = state.filters.project;
 
       // 2. Factory / Workshop dropdown (cascades from Project)
-      const msByProj = activeProj ? msBase.filter(r => r.project === activeProj) : msBase;
-      const detByProj = activeProj ? detBase.filter(r => r.proj === activeProj) : detBase;
+      const msByProj = activeProj ? msBase.filter(r => projMatches(r.project, activeProj)) : msBase;
+      const detByProj = activeProj ? detBase.filter(r => projMatches(r.proj, activeProj)) : detBase;
 
       if (isDetail) {
         detByProj.forEach(r => {
@@ -874,7 +905,7 @@
       const stg = state.filters.stage;
       return state.ms.filter(r => {
         if (state.onlyAnHa && !isAnHaMs(r)) return false;
-        if (proj && r.project !== proj) return false;
+        if (proj && !projMatches(r.project, proj)) return false;
         if (state.activeTab !== 'detail') {
           if (fac && r.factory !== fac && r.dvgc !== fac) return false;
           if (zone && r.l1 !== zone && r.l3 !== zone) return false;
@@ -899,7 +930,7 @@
       const stg = state.filters.stage;
       return state.det.filter(r => {
         if (state.onlyAnHa && !isAnHaDet(r)) return false;
-        if (proj && r.proj !== proj) return false;
+        if (proj && !projMatches(r.proj, proj)) return false;
         if (state.activeTab === 'detail') {
           if (fac && r.pw !== fac && r.aw !== fac) return false;
           if (zone && r.zone !== zone && r.phase !== zone) return false;
