@@ -168,7 +168,7 @@
         </div>
         <div>
           <select id="filterZone" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 focus:border-blue-500 focus:bg-white focus:outline-none">
-            <option value="">Tất cả Hạng mục / Zone</option>
+            <option value="">Tất cả Note 4</option>
           </select>
         </div>
         <div class="flex items-center gap-2">
@@ -762,17 +762,19 @@
 
       if (isDetail) {
         detByFac.forEach(r => {
-          if (r.zone) zoneCounts[r.zone] = (zoneCounts[r.zone] || 0) + 1;
+          const z = r.n4 || r.zone;
+          if (z) zoneCounts[z] = (zoneCounts[z] || 0) + 1;
         });
       } else {
         msByFac.forEach(r => {
-          if (r.l1) zoneCounts[r.l1] = (zoneCounts[r.l1] || 0) + 1;
+          const z = r.note4 || r.l1;
+          if (z) zoneCounts[z] = (zoneCounts[z] || 0) + 1;
         });
       }
 
       const zoneSel = document.getElementById('filterZone');
       const curZone = state.filters.zone;
-      zoneSel.innerHTML = `<option value="">${isDetail ? 'Tất cả Zone' : 'Tất cả Hạng mục (L1)'}</option>` +
+      zoneSel.innerHTML = '<option value="">Tất cả Note 4</option>' +
         Object.keys(zoneCounts).sort().map(z => `<option value="${escapeHtml(z)}">${escapeHtml(z)} (${fmtInt(zoneCounts[z])})</option>`).join('');
       if (curZone && zoneCounts[curZone]) {
         zoneSel.value = curZone;
@@ -786,7 +788,7 @@
       const stgSel = document.getElementById('filterStage');
       const curStg = state.filters.stage;
       if (isDetail) {
-        const detByZone = activeZone ? detByFac.filter(r => r.zone === activeZone || r.phase === activeZone) : detByFac;
+        const detByZone = activeZone ? detByFac.filter(r => (r.n4 || r.zone) === activeZone || r.n4 === activeZone || r.zone === activeZone) : detByFac;
         let cProg = 0, cDeliv = 0, cWait = 0, cHold = 0;
         const stgCnt = {};
         STAGES.forEach(s => { stgCnt[s.key] = 0; });
@@ -807,7 +809,7 @@
           ${STAGES.map(st => `<option value="stage:${st.key}">Đã xong ${st.label} (${fmtInt(stgCnt[st.key] || 0)})</option>`).join('')}
         `;
       } else {
-        const msByZone = activeZone ? msByFac.filter(r => r.l1 === activeZone || r.l3 === activeZone) : msByFac;
+        const msByZone = activeZone ? msByFac.filter(r => (r.note4 || r.l1) === activeZone || r.note4 === activeZone || r.l1 === activeZone) : msByFac;
         let cGcn = 0, cMain = 0, cSub = 0;
         msByZone.forEach(r => {
           if (/gcn/i.test(r.factory) || /gcn/i.test(r.dvgc)) cGcn++;
@@ -908,7 +910,7 @@
         if (proj && !projMatches(r.project, proj)) return false;
         if (state.activeTab !== 'detail') {
           if (fac && r.factory !== fac && r.dvgc !== fac) return false;
-          if (zone && r.l1 !== zone && r.l3 !== zone) return false;
+          if (zone && (r.note4 || r.l1) !== zone && r.note4 !== zone && r.l1 !== zone) return false;
           if (stg === 'ms_gcn' && !/gcn/i.test(r.factory) && !/gcn/i.test(r.dvgc)) return false;
           if (stg === 'ms_main' && !/chinh|chính/i.test(r.category)) return false;
           if (stg === 'ms_sub' && !/phu|phụ/i.test(r.category)) return false;
@@ -931,9 +933,12 @@
       return state.det.filter(r => {
         if (state.onlyAnHa && !isAnHaDet(r)) return false;
         if (proj && !projMatches(r.proj, proj)) return false;
+        if (state.activeTab !== 'detail' && zone) {
+          if ((r.n4 || r.zone) !== zone && r.n4 !== zone) return false;
+        }
         if (state.activeTab === 'detail') {
           if (fac && r.pw !== fac && r.aw !== fac) return false;
-          if (zone && r.zone !== zone && r.phase !== zone) return false;
+          if (zone && (r.n4 || r.zone) !== zone && r.n4 !== zone && r.zone !== zone) return false;
           if (stg === 'has_progress' && r.st.length === 0) return false;
           if (stg === 'delivered' && !r.st.includes('Delivery') && !r.st.includes('Packing')) return false;
           if (stg === 'not_started' && r.st.length > 0) return false;
