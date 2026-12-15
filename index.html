@@ -236,7 +236,7 @@
           </div>
         </div>
         <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <h2 class="mb-3 text-sm font-semibold text-slate-800">Cơ cấu Khối lượng theo Hạng mục (Level 1)</h2>
+          <h2 class="mb-3 text-sm font-semibold text-slate-800">Cơ cấu Khối lượng theo Project</h2>
           <div class="relative h-72">
             <canvas id="chartMsCategory"></canvas>
           </div>
@@ -1045,7 +1045,7 @@
       // Chart 2: Level 1 Doughnut
       const l1Map = {};
       rows.forEach(r => {
-        const k = r.l1 || 'Khác';
+        const k = r.project || 'Khác';
         l1Map[k] = (l1Map[k] || 0) + (r.bomTon || 0);
       });
       const l1Sorted = Object.keys(l1Map).sort((a, b) => l1Map[b] - l1Map[a]);
@@ -1053,7 +1053,7 @@
       const l1Values = l1Labels.map(k => +l1Map[k].toFixed(2));
       if (l1Sorted.length > 10) {
         const otherSum = l1Sorted.slice(10).reduce((s, k) => s + l1Map[k], 0);
-        l1Labels.push(`Khác (${l1Sorted.length - 10} hạng mục)`);
+        l1Labels.push(`Khác (${l1Sorted.length - 10} dự án)`);
         l1Values.push(+otherSum.toFixed(2));
       }
       renderChart('chartMsCategory', 'doughnut', {
